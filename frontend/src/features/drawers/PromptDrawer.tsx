@@ -75,7 +75,7 @@ export default function PromptDrawer({
 
                                 <div>
                                     <p className="mb-1 text-xs text-zinc-500 text-right">
-                                        Loom
+                                        Nexus
                                     </p>
 
                                     <div className="rounded-lg border border-zinc-800 p-3 text-sm text-zinc-300">
@@ -96,7 +96,7 @@ export default function PromptDrawer({
                         onChange={(event) => {
                             onPromptChange(event.target.value);
                         }}
-                        placeholder="Ask Loom..."
+                        placeholder="Ask Nexus..."
                         disabled={sending}
                         className="min-h-24 w-full resize-none rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-sm outline-none focus:border-zinc-500 disabled:opacity-50"
                     />

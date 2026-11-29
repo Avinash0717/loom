@@ -44,7 +44,7 @@ export default function Login({ onLogin, onRegister }: Props) {
                 className="w-full max-w-md rounded-xl border border-zinc-800 bg-zinc-900 p-8"
             >
                 <div className="mb-8">
-                    <h1 className="text-3xl font-bold">Project Loom</h1>
+                    <h1 className="text-3xl font-bold">Project Nexus</h1>
                     <p className="mt-2 text-zinc-400">
                         Sign in to your workspace
                     </p>

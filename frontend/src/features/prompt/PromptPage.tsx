@@ -45,7 +45,7 @@ export default function PromptPage({
         <div className="min-h-screen">
             <header className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
                 <h1 className="text-xl font-semibold">
-                    Loom
+                    Nexus
                 </h1>
 
                 <button
