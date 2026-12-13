@@ -7,6 +7,12 @@ from .canvas import Canvas
 from .canvas_tool import CanvasTool
 from .prompt import Prompt
 
+from .task import Task
+from .note import Note
+from .calendar_event import CalendarEvent
+from .inventory_item import InventoryItem
+from .inventory_category import InventoryCategory
+
 __all__ = [
     "Workspace",
     "Tool",
@@ -15,5 +21,10 @@ __all__ = [
     "Session",
     "Canvas",
     "CanvasTool",
-    "Prompt"
+    "Prompt",
+    "Task",
+    "Note",
+    "CalendarEvent",
+    "InventoryItem",
+    "InventoryCategory"
 ]

@@ -6,16 +6,18 @@ from app.api import (
     tools_router,
     user_router,
     workspace_router,
+    tool_handler_router
 )
 
 app = FastAPI(
-    title = "Loom Backend",
+    title = "Nexus Backend",
 )
 
 app.include_router(workspace_router)
 app.include_router(tools_router)
 app.include_router(user_router)
 app.include_router(canvas_router)
+app.include_router(tool_handler_router)
 
 app.add_middleware(
     CORSMiddleware,

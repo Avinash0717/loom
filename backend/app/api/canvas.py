@@ -34,30 +34,30 @@ router = APIRouter(
     tags=["Canvas"]
 )
 
-def get_next_tool_position(
-    db: Session,
-    canvas_id: int
-) -> dict[str, float]:
+# def get_next_tool_position(
+#     db: Session,
+#     canvas_id: int
+# ) -> dict[str, float]:
 
-    existing_tools = db.scalars(
-        select(CanvasTool).where(
-            CanvasTool.canvas_id == canvas_id
-        )
-    ).all()
+#     existing_tools = db.scalars(
+#         select(CanvasTool).where(
+#             CanvasTool.canvas_id == canvas_id
+#         )
+#     ).all()
 
-    index = len(existing_tools)
+#     index = len(existing_tools)
 
-    columns = 3
-    x_spacing = 350
-    y_spacing = 300
+#     columns = 3
+#     x_spacing = 350
+#     y_spacing = 300
 
-    column = index % columns
-    row = index // columns
+#     column = index % columns
+#     row = index // columns
 
-    return {
-        "x": 100.0 + (column * x_spacing),
-        "y": 100.0 + (row * y_spacing),
-    }
+#     return {
+#         "x": 100.0 + (column * x_spacing),
+#         "y": 100.0 + (row * y_spacing),
+#     }
 
 @router.post("", response_model=CanvasResponse)
 def create_canvas(
@@ -195,78 +195,82 @@ def create_prompt(
         )
 
     try:
-        action = parse_canvas_action(data.prompt)
+        # action = parse_canvas_action(data.prompt)
 
-        response = "Response"
+        response = parse_canvas_action(
+            data.prompt,
+            db,
+            canvas
+        ) or "Response"
 
-        if action:
-            action_type = action.get("action")
+        # if action:
+        #     action_type = action.get("action")
 
-            if action_type == "add_tool":
-                tool_id = action.get("tool")
+        #     if action_type == "add_tool":
+        #         tool_id = action.get("tool")
 
-                if not tool_id:
-                    raise CanvasCommandError(
-                        "add_tool requires a 'tool' field"
-                    )
+        #         if not tool_id:
+        #             raise CanvasCommandError(
+        #                 "add_tool requires a 'tool' field"
+        #             )
 
-                tool = db.scalar(
-                    select(Tool).where(
-                        Tool.id == tool_id
-                    )
-                )
+        #         tool = db.scalar(
+        #             select(Tool).where(
+        #                 Tool.id == tool_id
+        #             )
+        #         )
 
-                if not tool:
-                    raise CanvasCommandError(
-                        f"Tool not found: {tool_id}"
-                    )
+        #         if not tool:
+        #             raise CanvasCommandError(
+        #                 f"Tool not found: {tool_id}"
+        #             )
 
-                canvas_tool = CanvasTool(
-                    canvas_id=canvas.id,
-                    tool_id=tool.id,
-                    position=get_next_tool_position(
-                        db,
-                        canvas_id
-                    )
-                )
+        #         canvas_tool = CanvasTool(
+        #             canvas_id=canvas.id,
+        #             tool_id=tool.id,
+        #             position=get_next_tool_position(
+        #                 db,
+        #                 canvas_id
+        #             )
+        #         )
 
-                db.add(canvas_tool)
+        #         db.add(canvas_tool)
 
-                response = f"Added {tool.name} to the canvas."
+        #         response = f"Added {tool.name} to the canvas."
 
-            elif action_type == "remove_tool":
-                canvas_tool_id = action.get("canvas_tool_id")
+        #     elif action_type == "remove_tool":
+        #         canvas_tool_id = action.get("canvas_tool_id")
 
-                if canvas_tool_id is None:
-                    raise CanvasCommandError(
-                        "remove_tool requires a 'canvas_tool_id' field"
-                    )
+        #         if canvas_tool_id is None:
+        #             raise CanvasCommandError(
+        #                 "remove_tool requires a 'canvas_tool_id' field"
+        #             )
 
-                canvas_tool = db.scalar(
-                    select(CanvasTool).where(
-                        CanvasTool.id == canvas_tool_id,
-                        CanvasTool.canvas_id == canvas.id
-                    )
-                )
+        #         canvas_tool = db.scalar(
+        #             select(CanvasTool).where(
+        #                 CanvasTool.id == canvas_tool_id,
+        #                 CanvasTool.canvas_id == canvas.id
+        #             )
+        #         )
 
-                if not canvas_tool:
-                    raise CanvasCommandError(
-                        "Canvas tool not found"
-                    )
+        #         if not canvas_tool:
+        #             raise CanvasCommandError(
+        #                 "Canvas tool not found"
+        #             )
 
-                db.delete(canvas_tool)
+        #         db.delete(canvas_tool)
 
-                response = "Tool removed from the canvas."
+        #         response = "Tool removed from the canvas."
 
-            elif action_type == "tool_action":
-                raise CanvasCommandError(
-                    "tool_action is not supported yet"
-                )
+        #     elif action_type == "tool_action":
+        #         raise CanvasCommandError(
+        #             "tool_action is not supported yet"
+        #         )
 
-            else:
-                raise CanvasCommandError(
-                    f"Unsupported canvas action: {action_type}"
-                )
+        #     else:
+        #         raise CanvasCommandError(
+        #             f"Unsupported canvas action: {action_type}"
+        #         )
 
         prompt = Prompt(
             canvas_id=canvas.id,
@@ -322,6 +326,7 @@ def get_canvas_tools(
 
     return tools
 
+# i dont think this is in use anywhere
 @router.post("/{canvas_id}/tools", response_model=CanvasToolResponse)
 def add_canvas_tool(
     canvas_id: int,
@@ -374,96 +379,96 @@ def add_canvas_tool(
         db.rollback()
         raise
 
-@router.delete("/{canvas_id}/tools/{canvas_tool_id}")
-def delete_canvas_tool(
-    canvas_id: int,
-    canvas_tool_id: int,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    canvas = db.scalar(
-        select(Canvas).where(
-            Canvas.id == canvas_id,
-            Canvas.user_id == user.id
-        )
-    )
+# @router.delete("/{canvas_id}/tools/{canvas_tool_id}")
+# def delete_canvas_tool(
+#     canvas_id: int,
+#     canvas_tool_id: int,
+#     user: User = Depends(get_current_user),
+#     db: Session = Depends(get_db)
+# ):
+#     canvas = db.scalar(
+#         select(Canvas).where(
+#             Canvas.id == canvas_id,
+#             Canvas.user_id == user.id
+#         )
+#     )
 
-    if not canvas:
-        raise HTTPException(
-            status_code=404,
-            detail="Canvas not found"
-        )
+#     if not canvas:
+#         raise HTTPException(
+#             status_code=404,
+#             detail="Canvas not found"
+#         )
 
-    canvas_tool = db.scalar(
-        select(CanvasTool).where(
-            CanvasTool.id == canvas_tool_id,
-            CanvasTool.canvas_id == canvas.id
-        )
-    )
+#     canvas_tool = db.scalar(
+#         select(CanvasTool).where(
+#             CanvasTool.id == canvas_tool_id,
+#             CanvasTool.canvas_id == canvas.id
+#         )
+#     )
 
-    if not canvas_tool:
-        raise HTTPException(
-            status_code=404,
-            detail="Canvas tool not found"
-        )
+#     if not canvas_tool:
+#         raise HTTPException(
+#             status_code=404,
+#             detail="Canvas tool not found"
+#         )
 
-    try:
-        db.delete(canvas_tool)
-        canvas.updated_at = datetime.now(timezone.utc)
+#     try:
+#         db.delete(canvas_tool)
+#         canvas.updated_at = datetime.now(timezone.utc)
 
-        db.commit()
+#         db.commit()
 
-        return {
-            "message": "Canvas tool deleted successfully",
-        }
+#         return {
+#             "message": "Canvas tool deleted successfully",
+#         }
 
-    except Exception:
-        db.rollback()
-        raise
+#     except Exception:
+#         db.rollback()
+#         raise
 
-@router.patch("/{canvas_id}/tools/{canvas_tool_id}", response_model=CanvasToolResponse)
-def update_canvas_tool(
-    canvas_id: int,
-    canvas_tool_id: int,
-    data: CanvasToolUpdate,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    canvas = db.scalar(
-        select(Canvas).where(
-            Canvas.id == canvas_id,
-            Canvas.user_id == user.id
-        )
-    )
+# @router.patch("/{canvas_id}/tools/{canvas_tool_id}", response_model=CanvasToolResponse)
+# def update_canvas_tool(
+#     canvas_id: int,
+#     canvas_tool_id: int,
+#     data: CanvasToolUpdate,
+#     user: User = Depends(get_current_user),
+#     db: Session = Depends(get_db)
+# ):
+#     canvas = db.scalar(
+#         select(Canvas).where(
+#             Canvas.id == canvas_id,
+#             Canvas.user_id == user.id
+#         )
+#     )
 
-    if not canvas:
-        raise HTTPException(
-            status_code=404,
-            detail="Canvas not found"
-        )
+#     if not canvas:
+#         raise HTTPException(
+#             status_code=404,
+#             detail="Canvas not found"
+#         )
 
-    canvas_tool = db.scalar(
-        select(CanvasTool).where(
-            CanvasTool.id == canvas_tool_id,
-            CanvasTool.canvas_id == canvas.id
-        )
-    )
+#     canvas_tool = db.scalar(
+#         select(CanvasTool).where(
+#             CanvasTool.id == canvas_tool_id,
+#             CanvasTool.canvas_id == canvas.id
+#         )
+#     )
 
-    if not canvas_tool:
-        raise HTTPException(
-            status_code=404,
-            detail="Canvas tool not found"
-        )
+#     if not canvas_tool:
+#         raise HTTPException(
+#             status_code=404,
+#             detail="Canvas tool not found"
+#         )
 
-    try:
-        canvas_tool.position = data.position
-        canvas.updated_at = datetime.now(timezone.utc)
+#     try:
+#         canvas_tool.position = data.position
+#         canvas.updated_at = datetime.now(timezone.utc)
         
-        db.commit()
-        db.refresh(canvas_tool)
+#         db.commit()
+#         db.refresh(canvas_tool)
 
-        return canvas_tool
+#         return canvas_tool
 
-    except Exception:
-        db.rollback()
-        raise
+#     except Exception:
+#         db.rollback()
+#         raise

@@ -1,4 +1,4 @@
-import AuthHandler from "./features/auth/AuthHandler";
+import AuthHandler from "./components/auth/AuthHandler";
 
 function App() {
   return (

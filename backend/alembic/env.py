@@ -15,6 +15,11 @@ from app.models import (
     Canvas,
     Prompt,
     CanvasTool,
+    Task,
+    Note,
+    CalendarEvent,
+    InventoryItem,
+    InventoryCategory
 )
 
 # this is the Alembic Config object, which provides
