@@ -27,6 +27,7 @@ import {
 
 import { logout } from "../../services/authApi";
 import { CanvasProvider } from "./CanvasContext";
+import { useTheme } from "../../ThemeContext";
 
 import {
     sendPrompt,
@@ -103,7 +104,7 @@ export default function CanvasPage({
     const [layersOpen, setLayersOpen] = useState(false);
     const [assistantOpen, setAssistantOpen] = useState(true);
 
-    const [darkMode, setDarkMode] = useState(false);
+    const { isDark: darkMode, toggleTheme } = useTheme();
     const [interactive, setInteractive] = useState(true);
     const [panMode, setPanMode] = useState(false);
 
@@ -310,7 +311,7 @@ export default function CanvasPage({
                 <div className="flex shrink-0 items-center gap-3">
                     <button
                         type="button"
-                        onClick={() => setDarkMode((current) => !current)}
+                        onClick={toggleTheme}
                         title={darkMode ? "Switch to day mode" : "Switch to night mode"}
                         className={`rounded-full border p-2 transition ${darkMode
                             ? "border-white/10 bg-white/5 text-purple-300 hover:bg-white/10"
@@ -475,10 +476,10 @@ export default function CanvasPage({
                                 setPanMode(false);
                             }}
                             className={`relative mx-1 flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${interactive
-                                    ? "bg-purple-500"
-                                    : darkMode
-                                        ? "bg-slate-600"
-                                        : "bg-slate-300"
+                                ? "bg-purple-500"
+                                : darkMode
+                                    ? "bg-slate-600"
+                                    : "bg-slate-300"
                                 }`}
                         >
                             <span

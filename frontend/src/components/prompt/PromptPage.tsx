@@ -10,6 +10,8 @@ import { createCanvas } from "../../services/canvasApi";
 
 import type { CanvasResponse } from "../../services/canvasApi";
 
+import { useTheme } from "../../ThemeContext";
+
 interface PromptPageProps {
     onSend: (canvas: CanvasResponse) => void;
     onLogout: () => void;
@@ -35,29 +37,10 @@ export default function PromptPage({
     const [prompt, setPrompt] = useState("");
     const [isLoading, setIsLoading] = useState(false);
 
-    const [isDark, setIsDark] = useState(() => {
-        if (typeof window === "undefined") return true;
-
-        const savedTheme = localStorage.getItem("nexus_theme");
-
-        if (savedTheme) {
-            return savedTheme === "dark";
-        }
-
-        return document.documentElement.classList.contains("dark");
-    });
-
+const { isDark, toggleTheme } = useTheme();
+    
     const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-    useEffect(() => {
-        document.documentElement.classList.toggle("dark", isDark);
-        localStorage.setItem("nexus_theme", isDark ? "dark" : "light");
-    }, [isDark]);
-
-    function toggleTheme() {
-        setIsDark((previous) => !previous);
-    }
-
+    
     async function handleLogout() {
         try {
             await logout();

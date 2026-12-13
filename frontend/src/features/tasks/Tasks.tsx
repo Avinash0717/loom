@@ -1,20 +1,40 @@
-import { useEffect, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import {
+    CheckCircle2,
+    Circle,
+    ClipboardList,
+    Clock3,
+    Plus,
+    Search,
+    X,
+} from "lucide-react";
 
 import type { ToolProps } from "../../tools";
 import { useCanvas } from "../../components/canvas/CanvasContext";
 import { deleteCanvasTool } from "../../services/canvasApi";
 import { api } from "../../services/api";
+import type { Task, TaskRequest } from "../../types/canvasTool";
 
-import type {
-    Task,
-    TaskRequest,
-} from "../../types/canvasTool";
+import {
+    ToolFrame,
+    ToolHeader,
+    ToolBody,
+    ToolButton,
+    ToolInput,
+    ToolTextarea,
+    ToolSelect,
+    ToolStat,
+    ToolEmpty,
+    ToolSectionTitle,
+    ToolPanel,
+    ToolDivider,
+} from "../../ToolUI";
 
-export default function Tasks({
-    canvasId,
-    canvasToolId,
-}: ToolProps) {
+type Filter = "all" | "active" | "completed";
+
+export default function Tasks({ canvasId, canvasToolId }: ToolProps) {
     const { refreshCanvasTools } = useCanvas();
 
     const [tasks, setTasks] = useState<Task[]>([]);
@@ -24,6 +44,9 @@ export default function Tasks({
     const [dueDate, setDueDate] = useState("");
     const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
 
+    const [filter, setFilter] = useState<Filter>("all");
+    const [search, setSearch] = useState("");
+    const [formOpen, setFormOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -33,9 +56,7 @@ export default function Tasks({
     async function loadTasks() {
         try {
             setLoading(true);
-
-            const data = await api.get<Task[]>(tasksUrl);
-            setTasks(data);
+            setTasks(await api.get<Task[]>(tasksUrl));
         } catch (error) {
             console.error("Failed to load tasks:", error);
         } finally {
@@ -47,17 +68,48 @@ export default function Tasks({
         void loadTasks();
     }, [canvasId, canvasToolId]);
 
+    const completedCount = tasks.filter((task) => task.completed).length;
+    const activeCount = tasks.length - completedCount;
+
+    const visibleTasks = useMemo(() => {
+        return tasks
+            .filter((task) => {
+                if (filter === "active" && task.completed) return false;
+                if (filter === "completed" && !task.completed) return false;
+
+                const query = search.trim().toLowerCase();
+                return !query ||
+                    task.title.toLowerCase().includes(query) ||
+                    (task.description ?? "").toLowerCase().includes(query);
+            })
+            .sort((a, b) => {
+                if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
+
+                const priorityOrder = { high: 0, medium: 1, low: 2 };
+                return priorityOrder[a.priority] - priorityOrder[b.priority];
+            });
+    }, [tasks, filter, search]);
+
     function resetForm() {
         setTitle("");
         setDescription("");
         setPriority("medium");
         setDueDate("");
         setEditingTaskId(null);
+        setFormOpen(false);
+    }
+
+    function handleEdit(task: Task) {
+        setEditingTaskId(task.id);
+        setTitle(task.title);
+        setDescription(task.description ?? "");
+        setPriority(task.priority);
+        setDueDate(task.due_date ?? "");
+        setFormOpen(true);
     }
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-
         if (!title.trim()) return;
 
         const data: TaskRequest = {
@@ -71,10 +123,7 @@ export default function Tasks({
             setSaving(true);
 
             if (editingTaskId !== null) {
-                await api.patch(
-                    `${tasksUrl}/${editingTaskId}`,
-                    data
-                );
+                await api.patch(`${tasksUrl}/${editingTaskId}`, data);
             } else {
                 await api.post(tasksUrl, data);
             }
@@ -88,21 +137,11 @@ export default function Tasks({
         }
     }
 
-    function handleEdit(task: Task) {
-        setEditingTaskId(task.id);
-        setTitle(task.title);
-        setDescription(task.description ?? "");
-        setPriority(task.priority);
-        setDueDate(task.due_date ?? "");
-    }
-
     async function handleToggleTask(task: Task) {
         try {
-            await api.patch(
-                `${tasksUrl}/${task.id}`,
-                { completed: !task.completed }
-            );
-
+            await api.patch(`${tasksUrl}/${task.id}`, {
+                completed: !task.completed,
+            });
             await loadTasks();
         } catch (error) {
             console.error("Failed to update task:", error);
@@ -110,6 +149,8 @@ export default function Tasks({
     }
 
     async function handleDeleteTask(taskId: number) {
+        if (!window.confirm("Delete this task?")) return;
+
         try {
             await api.delete(`${tasksUrl}/${taskId}`);
             await loadTasks();
@@ -119,9 +160,10 @@ export default function Tasks({
     }
 
     async function handleDeleteTool() {
+        if (!window.confirm("Remove this Tasks tool from the canvas?")) return;
+
         try {
             setDeleting(true);
-
             await deleteCanvasTool(canvasId, canvasToolId);
             await refreshCanvasTools();
         } catch (error) {
@@ -131,175 +173,203 @@ export default function Tasks({
         }
     }
 
+    function isOverdue(task: Task) {
+        if (!task.due_date || task.completed) return false;
+        return new Date(`${task.due_date}T23:59:59`) < new Date();
+    }
+
+    const priorityStyles = {
+        high: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300",
+        medium: "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
+        low: "bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-400",
+    };
+
     return (
-        <div className="rounded-xl border border-white/10 bg-white/5 p-5 space-y-5">
-            <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Tasks</h2>
+        <ToolFrame>
+            <ToolHeader
+                title="Tasks"
+                description="Plan, prioritise and complete your work."
+                icon={<ClipboardList size={19} />}
+                onDelete={handleDeleteTool}
+                deleting={deleting}
+            />
 
-                <button
-                    type="button"
-                    onClick={handleDeleteTool}
-                    disabled={deleting}
-                    className="rounded-lg border border-red-500/30 px-3 py-1.5 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50"
-                >
-                    {deleting ? "Deleting..." : "Delete Tool"}
-                </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-3">
-                <input
-                    type="text"
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    placeholder="Task title"
-                    maxLength={255}
-                    required
-                    className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 outline-none"
-                />
-
-                <textarea
-                    value={description}
-                    onChange={(event) => setDescription(event.target.value)}
-                    placeholder="Description (optional)"
-                    rows={3}
-                    className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 outline-none"
-                />
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                        <label className="text-sm text-white/60">
-                            Priority
-                        </label>
-
-                        <select
-                            value={priority}
-                            onChange={(event) =>
-                                setPriority(event.target.value as Task["priority"])
-                            }
-                            className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 outline-none"
-                        >
-                            <option value="low">Low</option>
-                            <option value="medium">Medium</option>
-                            <option value="high">High</option>
-                        </select>
-                    </div>
-
-                    <div className="space-y-1">
-                        <label className="text-sm text-white/60">
-                            Due Date
-                        </label>
-
-                        <input
-                            type="date"
-                            value={dueDate}
-                            onChange={(event) => setDueDate(event.target.value)}
-                            className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 outline-none"
-                        />
-                    </div>
+            <ToolBody>
+                <div className="grid grid-cols-3 gap-2">
+                    <ToolStat label="Total" value={tasks.length} />
+                    <ToolStat label="Pending" value={activeCount} icon={<Clock3 size={13} />} />
+                    <ToolStat label="Completed" value={completedCount} icon={<CheckCircle2 size={13} />} />
                 </div>
 
-                <div className="flex gap-2">
-                    <button
-                        type="submit"
-                        disabled={saving || !title.trim()}
-                        className="rounded-lg bg-white/10 px-4 py-2 hover:bg-white/20 disabled:opacity-50"
-                    >
-                        {saving
-                            ? "Saving..."
-                            : editingTaskId !== null
-                                ? "Update Task"
-                                : "Add Task"}
-                    </button>
+                {formOpen ? (
+                    <ToolPanel>
+                        <div className="mb-3 flex items-center justify-between">
+                            <h3 className="text-xs font-semibold">
+                                {editingTaskId !== null ? "Edit task" : "New task"}
+                            </h3>
+                            <button type="button" onClick={resetForm} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
+                                <X size={16} />
+                            </button>
+                        </div>
 
-                    {editingTaskId !== null && (
-                        <button
-                            type="button"
-                            onClick={resetForm}
-                            className="rounded-lg border border-white/10 px-4 py-2"
-                        >
-                            Cancel
-                        </button>
-                    )}
-                </div>
-            </form>
+                        <form onSubmit={handleSubmit} className="space-y-3">
+                            <ToolInput
+                                label="Task title"
+                                value={title}
+                                onChange={(event) => setTitle(event.target.value)}
+                                placeholder="What needs to be done?"
+                                maxLength={255}
+                                required
+                                autoFocus
+                            />
 
-            <div className="border-t border-white/10 pt-4 space-y-3">
-                <h3 className="font-medium">Your Tasks</h3>
+                            <ToolTextarea
+                                label="Description"
+                                value={description}
+                                onChange={(event) => setDescription(event.target.value)}
+                                placeholder="Add some details..."
+                                rows={2}
+                            />
 
-                {loading ? (
-                    <p className="text-sm text-white/50">
-                        Loading tasks...
-                    </p>
-                ) : tasks.length === 0 ? (
-                    <p className="text-sm text-white/50">
-                        No tasks yet. Create your first task above.
-                    </p>
-                ) : (
-                    tasks.map((task) => (
-                        <div
-                            key={task.id}
-                            className="rounded-lg border border-white/10 bg-black/20 p-3 space-y-2"
-                        >
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <h4
-                                        className={`font-medium wrap-break-word ${
-                                            task.completed
-                                                ? "line-through text-white/40"
-                                                : ""
-                                        }`}
-                                    >
-                                        {task.title}
-                                    </h4>
+                            <div className="grid grid-cols-2 gap-2">
+                                <ToolSelect
+                                    label="Priority"
+                                    value={priority}
+                                    onChange={(event) => setPriority(event.target.value as Task["priority"])}
+                                >
+                                    <option value="low">Low</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="high">High</option>
+                                </ToolSelect>
 
-                                    <p className="text-xs text-white/50 capitalize">
-                                        Priority: {task.priority}
-                                    </p>
-                                </div>
-
-                                <div className="flex shrink-0 gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => handleEdit(task)}
-                                        className="text-sm text-blue-400 hover:text-blue-300"
-                                    >
-                                        Edit
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => handleDeleteTask(task.id)}
-                                        className="text-sm text-red-400 hover:text-red-300"
-                                    >
-                                        Delete
-                                    </button>
-                                </div>
+                                <ToolInput
+                                    label="Due date"
+                                    type="date"
+                                    value={dueDate}
+                                    onChange={(event) => setDueDate(event.target.value)}
+                                />
                             </div>
 
-                            {task.description && (
-                                <p className="whitespace-pre-wrap text-sm text-white/70">
-                                    {task.description}
-                                </p>
-                            )}
-
-                            {task.due_date && (
-                                <p className="text-xs text-white/50">
-                                    Due: {task.due_date}
-                                </p>
-                            )}
-
-                            <label className="flex items-center gap-2 text-sm text-white/60">
-                                <input
-                                    type="checkbox"
-                                    checked={task.completed}
-                                    onChange={() => handleToggleTask(task)}
-                                />
-                                Completed
-                            </label>
-                        </div>
-                    ))
+                            <div className="flex justify-end gap-2">
+                                <ToolButton onClick={resetForm}>Cancel</ToolButton>
+                                <ToolButton type="submit" variant="primary" disabled={saving || !title.trim()}>
+                                    {saving ? "Saving..." : editingTaskId !== null ? "Save changes" : "Create task"}
+                                </ToolButton>
+                            </div>
+                        </form>
+                    </ToolPanel>
+                ) : (
+                    <ToolButton
+                        variant="primary"
+                        className="w-full"
+                        onClick={() => setFormOpen(true)}
+                    >
+                        <Plus size={15} /> Add a task
+                    </ToolButton>
                 )}
-            </div>
-        </div>
+
+                <ToolDivider />
+
+                <div className="space-y-3">
+                    <ToolSectionTitle>
+                        Your tasks
+                        <span className="font-normal text-slate-400">{visibleTasks.length} shown</span>
+                    </ToolSectionTitle>
+
+                    <div className="flex gap-2">
+                        <div className="relative min-w-0 flex-1">
+                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                                placeholder="Search tasks..."
+                                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs outline-none focus:border-violet-400 dark:border-white/10 dark:bg-[#11101d]"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-white/5">
+                        {(["all", "active", "completed"] as Filter[]).map((value) => (
+                            <button
+                                key={value}
+                                type="button"
+                                onClick={() => setFilter(value)}
+                                className={`flex-1 rounded-md px-2 py-1.5 text-[10px] font-medium capitalize transition ${
+                                    filter === value
+                                        ? "bg-white text-violet-700 shadow-sm dark:bg-[#29263c] dark:text-violet-300"
+                                        : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                                }`}
+                            >
+                                {value}
+                            </button>
+                        ))}
+                    </div>
+
+                    {loading ? (
+                        <p className="py-6 text-center text-xs text-slate-400">Loading tasks...</p>
+                    ) : visibleTasks.length === 0 ? (
+                        <ToolEmpty
+                            icon={<ClipboardList size={20} />}
+                            title={search ? "No matching tasks" : "Nothing here yet"}
+                            description={search ? "Try a different search." : "Add a task to start organising your work."}
+                        />
+                    ) : (
+                        <div className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
+                            {visibleTasks.map((task) => (
+                                <article
+                                    key={task.id}
+                                    className="group rounded-xl border border-slate-200 bg-white p-3 transition hover:border-violet-200 dark:border-white/10 dark:bg-[#11101d] dark:hover:border-violet-400/30"
+                                >
+                                    <div className="flex items-start gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleToggleTask(task)}
+                                            title={task.completed ? "Mark as pending" : "Mark as completed"}
+                                            className={`mt-0.5 shrink-0 ${task.completed ? "text-emerald-500" : "text-slate-300 hover:text-violet-500 dark:text-slate-600"}`}
+                                        >
+                                            {task.completed ? <CheckCircle2 size={17} /> : <Circle size={17} />}
+                                        </button>
+
+                                        <div className="min-w-0 flex-1">
+                                            <p className={`break-words text-xs font-semibold ${task.completed ? "text-slate-400 line-through" : ""}`}>
+                                                {task.title}
+                                            </p>
+
+                                            {task.description && (
+                                                <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-[11px] text-slate-500 dark:text-slate-400">
+                                                    {task.description}
+                                                </p>
+                                            )}
+
+                                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                                <span className={`rounded-md px-1.5 py-1 text-[9px] font-semibold capitalize ${priorityStyles[task.priority]}`}>
+                                                    {task.priority}
+                                                </span>
+
+                                                {task.due_date && (
+                                                    <span className={`text-[10px] ${isOverdue(task) ? "font-semibold text-red-600 dark:text-red-400" : "text-slate-400"}`}>
+                                                        {isOverdue(task) ? "Overdue · " : "Due · "}
+                                                        {new Date(`${task.due_date}T00:00:00`).toLocaleDateString()}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="flex shrink-0 gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                                            <button type="button" onClick={() => handleEdit(task)} className="rounded-md p-1.5 text-slate-400 hover:bg-violet-50 hover:text-violet-600 dark:hover:bg-violet-500/10">
+                                                <span className="text-[10px]">Edit</span>
+                                            </button>
+                                            <button type="button" onClick={() => handleDeleteTask(task.id)} className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10">
+                                                <X size={14} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </ToolBody>
+        </ToolFrame>
     );
 }

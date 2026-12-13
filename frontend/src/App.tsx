@@ -1,11 +1,13 @@
+
 import AuthHandler from "./components/auth/AuthHandler";
+import { ThemeProvider } from "./ThemeContext";
 
 function App() {
-  return (
-    <main className="min-h-screen bg-zinc-950 text-white">
-      <AuthHandler />
-    </main>
-  );
+    return (
+        <ThemeProvider>
+            <AuthHandler />
+        </ThemeProvider>
+    );
 }
 
 export default App;

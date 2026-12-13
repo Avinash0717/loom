@@ -1,17 +1,36 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import {
+    FileText,
+    Plus,
+    Search,
+    StickyNote,
+    X,
+    Pencil,
+    Clock3,
+} from "lucide-react";
 
 import type { ToolProps } from "../../tools";
 import { useCanvas } from "../../components/canvas/CanvasContext";
 import { deleteCanvasTool } from "../../services/canvasApi";
 import { api } from "../../services/api";
-
 import type { Note, NoteRequest } from "../../types/canvasTool";
 
-export default function Notes({
-    canvasId,
-    canvasToolId,
-}: ToolProps) {
+import {
+    ToolFrame,
+    ToolHeader,
+    ToolBody,
+    ToolButton,
+    ToolInput,
+    ToolTextarea,
+    ToolEmpty,
+    ToolSectionTitle,
+    ToolPanel,
+    ToolDivider,
+} from "../../ToolUI";
+
+export default function Notes({ canvasId, canvasToolId }: ToolProps) {
     const { refreshCanvasTools } = useCanvas();
 
     const [notes, setNotes] = useState<Note[]>([]);
@@ -19,6 +38,8 @@ export default function Notes({
     const [content, setContent] = useState("");
     const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
 
+    const [search, setSearch] = useState("");
+    const [editorOpen, setEditorOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -28,9 +49,7 @@ export default function Notes({
     async function loadNotes() {
         try {
             setLoading(true);
-
-            const data = await api.get<Note[]>(notesUrl);
-            setNotes(data);
+            setNotes(await api.get<Note[]>(notesUrl));
         } catch (error) {
             console.error("Failed to load notes:", error);
         } finally {
@@ -39,38 +58,65 @@ export default function Notes({
     }
 
     useEffect(() => {
-        loadNotes();
+        void loadNotes();
     }, [canvasId, canvasToolId]);
 
-    function resetForm() {
+    const visibleNotes = useMemo(() => {
+        const query = search.trim().toLowerCase();
+
+        return [...notes]
+            .filter((note) =>
+                !query ||
+                note.title.toLowerCase().includes(query) ||
+                note.content.toLowerCase().includes(query)
+            )
+            .sort(
+                (a, b) =>
+                    new Date(b.updated_at).getTime() -
+                    new Date(a.updated_at).getTime()
+            );
+    }, [notes, search]);
+
+    function resetEditor() {
         setTitle("");
         setContent("");
         setEditingNoteId(null);
+        setEditorOpen(false);
     }
 
-    async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    function openNewNote() {
+        setTitle("");
+        setContent("");
+        setEditingNoteId(null);
+        setEditorOpen(true);
+    }
 
+    function handleEdit(note: Note) {
+        setEditingNoteId(note.id);
+        setTitle(note.title);
+        setContent(note.content);
+        setEditorOpen(true);
+    }
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
         if (!title.trim()) return;
 
         const data: NoteRequest = {
             title: title.trim(),
-            content: content,
+            content,
         };
 
         try {
             setSaving(true);
 
             if (editingNoteId !== null) {
-                await api.patch(
-                    `${notesUrl}/${editingNoteId}`,
-                    data
-                );
+                await api.patch(`${notesUrl}/${editingNoteId}`, data);
             } else {
                 await api.post(notesUrl, data);
             }
 
-            resetForm();
+            resetEditor();
             await loadNotes();
         } catch (error) {
             console.error("Failed to save note:", error);
@@ -79,15 +125,13 @@ export default function Notes({
         }
     }
 
-    function handleEdit(note: Note) {
-        setEditingNoteId(note.id);
-        setTitle(note.title);
-        setContent(note.content);
-    }
-
     async function handleDeleteNote(noteId: number) {
+        if (!window.confirm("Delete this note?")) return;
+
         try {
             await api.delete(`${notesUrl}/${noteId}`);
+
+            if (editingNoteId === noteId) resetEditor();
             await loadNotes();
         } catch (error) {
             console.error("Failed to delete note:", error);
@@ -95,9 +139,10 @@ export default function Notes({
     }
 
     async function handleDeleteTool() {
+        if (!window.confirm("Remove this Notes tool from the canvas?")) return;
+
         try {
             setDeleting(true);
-
             await deleteCanvasTool(canvasId, canvasToolId);
             await refreshCanvasTools();
         } catch (error) {
@@ -108,114 +153,133 @@ export default function Notes({
     }
 
     return (
-        <div className="rounded-xl border border-white/10 bg-white/5 p-5 space-y-5">
-            <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Notes</h2>
+        <ToolFrame>
+            <ToolHeader
+                title="Notes"
+                description="A space for your ideas and thoughts."
+                icon={<StickyNote size={19} />}
+                onDelete={handleDeleteTool}
+                deleting={deleting}
+            />
 
-                <button
-                    type="button"
-                    onClick={handleDeleteTool}
-                    disabled={deleting}
-                    className="rounded-lg border border-red-500/30 px-3 py-1.5 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50"
-                >
-                    {deleting ? "Deleting..." : "Delete Tool"}
-                </button>
-            </div>
+            <ToolBody>
+                {editorOpen ? (
+                    <ToolPanel>
+                        <div className="mb-3 flex items-center justify-between">
+                            <div>
+                                <h3 className="text-xs font-semibold">
+                                    {editingNoteId !== null ? "Edit note" : "New note"}
+                                </h3>
+                                <p className="mt-0.5 text-[10px] text-slate-400">
+                                    Your changes are saved to this workspace.
+                                </p>
+                            </div>
+                            <button type="button" onClick={resetEditor} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
+                                <X size={16} />
+                            </button>
+                        </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
-                <input
-                    type="text"
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    placeholder="Note title"
-                    maxLength={255}
-                    required
-                    className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 outline-none"
-                />
+                        <form onSubmit={handleSubmit} className="space-y-3">
+                            <ToolInput
+                                value={title}
+                                onChange={(event) => setTitle(event.target.value)}
+                                placeholder="Give your note a title..."
+                                maxLength={255}
+                                required
+                                autoFocus
+                            />
 
-                <textarea
-                    value={content}
-                    onChange={(event) => setContent(event.target.value)}
-                    placeholder="Write your note..."
-                    rows={4}
-                    className="w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2 outline-none"
-                />
+                            <ToolTextarea
+                                value={content}
+                                onChange={(event) => setContent(event.target.value)}
+                                placeholder="Start writing..."
+                                rows={9}
+                                className="min-h-[180px] leading-relaxed"
+                            />
 
-                <div className="flex gap-2">
-                    <button
-                        type="submit"
-                        disabled={saving || !title.trim()}
-                        className="rounded-lg bg-white/10 px-4 py-2 hover:bg-white/20 disabled:opacity-50"
-                    >
-                        {saving
-                            ? "Saving..."
-                            : editingNoteId !== null
-                                ? "Update Note"
-                                : "Add Note"}
-                    </button>
+                            <div className="flex justify-end gap-2">
+                                <ToolButton onClick={resetEditor}>Cancel</ToolButton>
+                                <ToolButton type="submit" variant="primary" disabled={saving || !title.trim()}>
+                                    {saving ? "Saving..." : editingNoteId !== null ? "Save changes" : "Save note"}
+                                </ToolButton>
+                            </div>
+                        </form>
+                    </ToolPanel>
+                ) : (
+                    <ToolButton variant="primary" className="w-full" onClick={openNewNote}>
+                        <Plus size={15} /> Create a note
+                    </ToolButton>
+                )}
 
-                    {editingNoteId !== null && (
-                        <button
-                            type="button"
-                            onClick={resetForm}
-                            className="rounded-lg border border-white/10 px-4 py-2"
-                        >
-                            Cancel
-                        </button>
+                <ToolDivider />
+
+                <div className="space-y-3">
+                    <ToolSectionTitle>
+                        Your notebook
+                        <span className="font-normal text-slate-400">{notes.length} notes</span>
+                    </ToolSectionTitle>
+
+                    <div className="relative">
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder="Search your notes..."
+                            className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs outline-none focus:border-violet-400 dark:border-white/10 dark:bg-[#11101d]"
+                        />
+                    </div>
+
+                    {loading ? (
+                        <p className="py-6 text-center text-xs text-slate-400">Loading notes...</p>
+                    ) : visibleNotes.length === 0 ? (
+                        <ToolEmpty
+                            icon={<FileText size={20} />}
+                            title={search ? "No notes found" : "Your notebook is empty"}
+                            description={search ? "Try searching for something else." : "Create a note to capture your first idea."}
+                        />
+                    ) : (
+                        <div className="max-h-[390px] space-y-2 overflow-y-auto pr-1">
+                            {visibleNotes.map((note) => (
+                                <article
+                                    key={note.id}
+                                    className="group rounded-xl border border-slate-200 bg-white p-3 transition hover:border-violet-300 hover:shadow-sm dark:border-white/10 dark:bg-[#11101d] dark:hover:border-violet-400/30"
+                                >
+                                    <div className="flex items-start gap-2">
+                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300">
+                                            <FileText size={15} />
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => handleEdit(note)}
+                                            className="min-w-0 flex-1 text-left"
+                                        >
+                                            <h4 className="break-words text-xs font-semibold">{note.title}</h4>
+                                            <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                                                {note.content || "No content"}
+                                            </p>
+                                        </button>
+
+                                        <div className="flex shrink-0 gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                                            <button type="button" onClick={() => handleEdit(note)} title="Edit note" className="rounded-md p-1.5 text-slate-400 hover:bg-violet-50 hover:text-violet-600 dark:hover:bg-violet-500/10">
+                                                <Pencil size={13} />
+                                            </button>
+                                            <button type="button" onClick={() => handleDeleteNote(note.id)} title="Delete note" className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10">
+                                                <X size={14} />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="mt-3 flex items-center gap-1.5 text-[9px] text-slate-400">
+                                        <Clock3 size={11} />
+                                        Updated {new Date(note.updated_at).toLocaleDateString()}
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
                     )}
                 </div>
-            </form>
-
-            <div className="border-t border-white/10 pt-4 space-y-3">
-                <h3 className="font-medium">Your Notes</h3>
-
-                {loading ? (
-                    <p className="text-sm text-white/50">Loading notes...</p>
-                ) : notes.length === 0 ? (
-                    <p className="text-sm text-white/50">
-                        No notes yet. Create your first note above.
-                    </p>
-                ) : (
-                    notes.map((note) => (
-                        <div
-                            key={note.id}
-                            className="rounded-lg border border-white/10 bg-black/20 p-3 space-y-2"
-                        >
-                            <div className="flex items-start justify-between gap-3">
-                                <h4 className="font-medium wrap-break-word">
-                                    {note.title}
-                                </h4>
-
-                                <div className="flex shrink-0 gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => handleEdit(note)}
-                                        className="text-sm text-blue-400 hover:text-blue-300"
-                                    >
-                                        Edit
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => handleDeleteNote(note.id)}
-                                        className="text-sm text-red-400 hover:text-red-300"
-                                    >
-                                        Delete
-                                    </button>
-                                </div>
-                            </div>
-
-                            <p className="whitespace-pre-wrap wrap-break-word text-sm text-white/70">
-                                {note.content}
-                            </p>
-
-                            <p className="text-xs text-white/40">
-                                Updated: {new Date(note.updated_at).toLocaleString()}
-                            </p>
-                        </div>
-                    ))
-                )}
-            </div>
-        </div>
+            </ToolBody>
+        </ToolFrame>
     );
 }
