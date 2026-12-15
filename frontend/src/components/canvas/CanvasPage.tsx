@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { logout } from "../../services/authApi";
+import { executeAgentPrompt, confirmAgentPlan, type AgentPlan, type AgentExecutionResponse } from "../../services/agentApi";
 import { CanvasProvider } from "./CanvasContext";
 import { useTheme } from "../../ThemeContext";
 
@@ -74,6 +75,8 @@ interface CanvasPageProps {
     onLogout: () => void;
     onSelectCanvas: (canvasId: number) => void;
     onCanvasUpdated: () => void;
+    initialPrompt?: string;
+    onInitialPromptHandled?: () => void;
 }
 
 export default function CanvasPage({
@@ -83,6 +86,8 @@ export default function CanvasPage({
     onLogout,
     onSelectCanvas,
     onCanvasUpdated,
+    initialPrompt,
+    onInitialPromptHandled,
 }: CanvasPageProps) {
     const [zoom, setZoom] = useState(1);
     const [flowInstance, setFlowInstance] =
@@ -97,6 +102,10 @@ export default function CanvasPage({
 
     const [prompt, setPrompt] = useState("");
     const [sendingPrompt, setSendingPrompt] = useState(false);
+    const [conversationId, setConversationId] = useState<string | null>(() => localStorage.getItem(`nexus_conversation_${canvasId}`));
+    const [pendingConfirmation, setPendingConfirmation] = useState<{ message: string; plan: AgentPlan } | null>(null);
+    const [confirmingPlan, setConfirmingPlan] = useState(false);
+    const initialPromptHandledForRef = useRef<number | null>(null);
 
     const [nodes, setNodes] = useState<Node[]>([]);
 
@@ -212,6 +221,18 @@ export default function CanvasPage({
         loadCanvases();
     }, [loadCanvases]);
 
+    useEffect(() => {
+        setConversationId(localStorage.getItem(`nexus_conversation_${canvasId}`));
+        setPendingConfirmation(null);
+    }, [canvasId]);
+
+    useEffect(() => {
+        if (!initialPrompt || initialPromptHandledForRef.current === canvasId) return;
+        initialPromptHandledForRef.current = canvasId;
+        void handleSendPrompt(initialPrompt);
+        onInitialPromptHandled?.();
+    }, [canvasId, initialPrompt, onInitialPromptHandled]);
+
     const handleMove = useCallback<OnMove>(
         (_event, viewport) => {
             setZoom(viewport.zoom);
@@ -219,33 +240,68 @@ export default function CanvasPage({
         []
     );
 
-    async function handleSendPrompt() {
-        const trimmedPrompt = prompt.trim();
+    function formatAgentResponse(result: AgentExecutionResponse) {
+        const lines = result.results.map((item) =>
+            item.status === "succeeded" ? `✓ ${item.message}` : `✕ ${item.message}`
+        );
+        return lines.length ? `${result.plan.assistant_message}\n\n${lines.join("\n")}` : result.plan.assistant_message;
+    }
 
-        if (!trimmedPrompt || sendingPrompt) return;
-
+    async function handleSendPrompt(messageOverride?: string) {
+        const trimmedPrompt = (messageOverride ?? prompt).trim();
+        if (!trimmedPrompt || sendingPrompt || pendingConfirmation) return;
         try {
             setSendingPrompt(true);
+            const result = await executeAgentPrompt(canvasId, trimmedPrompt, conversationId);
+            const nextConversationId = result.plan.conversation_id;
+            setConversationId(nextConversationId);
+            localStorage.setItem(`nexus_conversation_${canvasId}`, nextConversationId);
 
-            const newPrompt = await sendPrompt(canvasId, trimmedPrompt);
+            if (result.plan.requires_confirmation) {
+                setPendingConfirmation({ message: trimmedPrompt, plan: result.plan });
+                setPrompt("");
+                return;
+            }
 
+            await sendPrompt(canvasId, trimmedPrompt, formatAgentResponse(result));
             await loadCanvasTools();
+            setCanvas(await getCanvas(canvasId));
             onCanvasUpdated();
-
-            setCanvas((currentCanvas) => {
-                if (!currentCanvas) return currentCanvas;
-
-                return {
-                    ...currentCanvas,
-                    prompts: [...currentCanvas.prompts, newPrompt],
-                };
-            });
-
             setPrompt("");
         } catch (error) {
-            console.error("Failed to send prompt:", error);
+            console.error("Failed to execute Nexus prompt:", error);
+            window.alert(error instanceof Error ? error.message : "Nexus could not process this request.");
         } finally {
             setSendingPrompt(false);
+        }
+    }
+
+    async function handleConfirmPlan() {
+        if (!pendingConfirmation || confirmingPlan) return;
+        try {
+            setConfirmingPlan(true);
+            const result = await confirmAgentPlan(canvasId, pendingConfirmation.plan.conversation_id, pendingConfirmation.plan.plan_id);
+            await sendPrompt(canvasId, pendingConfirmation.message, formatAgentResponse(result));
+            setPendingConfirmation(null);
+            await loadCanvasTools();
+            setCanvas(await getCanvas(canvasId));
+            onCanvasUpdated();
+        } catch (error) {
+            console.error("Failed to confirm Nexus action:", error);
+            window.alert(error instanceof Error ? error.message : "The action could not be confirmed.");
+        } finally {
+            setConfirmingPlan(false);
+        }
+    }
+
+    async function handleCancelPlan() {
+        if (!pendingConfirmation) return;
+        try {
+            await sendPrompt(canvasId, pendingConfirmation.message, "Cancelled. No changes were made.");
+            setPendingConfirmation(null);
+            setCanvas(await getCanvas(canvasId));
+        } catch (error) {
+            console.error("Failed to record cancelled action:", error);
         }
     }
 
@@ -502,6 +558,10 @@ export default function CanvasPage({
                 onToggle={() => setAssistantOpen((current) => !current)}
                 darkMode={darkMode}
                 userName={userName}
+                pendingConfirmation={pendingConfirmation?.plan.assistant_message ?? null}
+                confirming={confirmingPlan}
+                onConfirm={handleConfirmPlan}
+                onCancel={handleCancelPlan}
             />
         </div>
     );
