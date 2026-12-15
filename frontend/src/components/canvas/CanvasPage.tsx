@@ -231,7 +231,7 @@ export default function CanvasPage({
         initialPromptHandledForRef.current = canvasId;
         void handleSendPrompt(initialPrompt);
         onInitialPromptHandled?.();
-    }, [canvasId, initialPrompt, onInitialPromptHandled]);
+    }, [canvasId, initialPrompt, onInitialPromptHandled, handleSendPrompt]);
 
     const handleMove = useCallback<OnMove>(
         (_event, viewport) => {
