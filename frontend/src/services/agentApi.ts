@@ -88,3 +88,15 @@ export function confirmAgentPlan(
         confirmed: true,
     });
 }
+
+export function cancelAgentPlan(
+    canvasId: number,
+    conversationId: string,
+    planId: string
+) {
+    return agentRequest<{ cancelled: boolean; message: string }>("/v1/cancel", {
+        canvas_id: canvasId,
+        conversation_id: conversationId,
+        plan_id: planId,
+    });
+}
