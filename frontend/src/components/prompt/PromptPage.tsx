@@ -13,7 +13,7 @@ import type { CanvasResponse } from "../../services/canvasApi";
 import { useTheme } from "../../ThemeContext";
 
 interface PromptPageProps {
-    onSend: (canvas: CanvasResponse) => void;
+    onSend: (canvas: CanvasResponse, initialPrompt: string) => void;
     onLogout: () => void;
     onSelectCanvas: (canvasId: number) => void;
     userName: string;
@@ -63,7 +63,7 @@ const { isDark, toggleTheme } = useTheme();
             setIsLoading(true);
 
             const canvas = await createCanvas(trimmedPrompt);
-            onSend(canvas);
+            onSend(canvas, trimmedPrompt);
         } catch (error) {
             console.error("Failed to create canvas:", error);
         } finally {
