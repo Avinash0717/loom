@@ -86,6 +86,10 @@ export default function AuthHandler() {
     }
 
     function handleLogout() {
+        Object.keys(localStorage)
+            .filter((key) => key.startsWith("nexus_conversation_"))
+            .forEach((key) => localStorage.removeItem(key));
+        setInitialPrompt(null);
         localStorage.removeItem("loom_token");
         localStorage.removeItem("loom_username");
         localStorage.removeItem("loom_current_canvas");
