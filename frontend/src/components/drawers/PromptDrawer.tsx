@@ -26,6 +26,10 @@ interface PromptDrawerProps {
     onToggle: () => void;
     darkMode: boolean;
     userName: string;
+    pendingConfirmation?: string | null;
+    confirming?: boolean;
+    onConfirm?: () => void;
+    onCancel?: () => void;
 }
 
 export default function PromptDrawer({
@@ -38,6 +42,10 @@ export default function PromptDrawer({
     onToggle,
     darkMode,
     userName,
+    pendingConfirmation,
+    confirming = false,
+    onConfirm,
+    onCancel,
 }: PromptDrawerProps) {
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -154,6 +162,35 @@ export default function PromptDrawer({
                                     </div>
                                 </div>
                             ))
+                        )}
+
+                        {pendingConfirmation && (
+                            <div className="rounded-xl border border-amber-400/40 bg-amber-50 p-3 text-slate-900 dark:bg-amber-500/10 dark:text-white">
+                                <p className="mb-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                                    Confirmation required
+                                </p>
+                                <p className="mb-3 whitespace-pre-wrap text-xs leading-relaxed">
+                                    {pendingConfirmation}
+                                </p>
+                                <div className="flex gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={onConfirm}
+                                        disabled={confirming}
+                                        className="flex-1 rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                                    >
+                                        {confirming ? "Processing..." : "Confirm"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={onCancel}
+                                        disabled={confirming}
+                                        className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold disabled:opacity-50 dark:border-white/20"
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
                         )}
 
                         {sending && (
