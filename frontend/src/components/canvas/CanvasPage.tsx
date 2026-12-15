@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 
 import { logout } from "../../services/authApi";
-import { executeAgentPrompt, confirmAgentPlan, type AgentPlan, type AgentExecutionResponse } from "../../services/agentApi";
+import { executeAgentPrompt, confirmAgentPlan, cancelAgentPlan, type AgentPlan, type AgentExecutionResponse } from "../../services/agentApi";
 import { CanvasProvider } from "./CanvasContext";
 import { useTheme } from "../../ThemeContext";
 
@@ -297,6 +297,11 @@ export default function CanvasPage({
     async function handleCancelPlan() {
         if (!pendingConfirmation) return;
         try {
+            await cancelAgentPlan(
+                canvasId,
+                pendingConfirmation.plan.conversation_id,
+                pendingConfirmation.plan.plan_id
+            );
             await sendPrompt(canvasId, pendingConfirmation.message, "Cancelled. No changes were made.");
             setPendingConfirmation(null);
             setCanvas(await getCanvas(canvasId));
