@@ -18,7 +18,8 @@ from app.schemas.canvas import (
     PromptResponse,
     CanvasToolCreate,
     CanvasToolResponse,
-    CanvasToolUpdate
+    CanvasToolUpdate,
+    PromptCreate
 )
 
 from app.services.canvas_commands import (
@@ -82,14 +83,6 @@ def create_canvas(
 
         db.add(canvas)
         db.flush()
-
-        prompt = Prompt(
-            canvas_id=canvas.id,
-            content=data.prompt,
-            response="Response"
-        )
-
-        db.add(prompt)
 
         db.commit()
         db.refresh(canvas)
@@ -177,7 +170,7 @@ def get_canvas(
 @router.post("/{canvas_id}/prompt", response_model=PromptResponse)
 def create_prompt(
     canvas_id: int,
-    data: CanvasCreate,
+    data: PromptCreate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -197,11 +190,11 @@ def create_prompt(
     try:
         # action = parse_canvas_action(data.prompt)
 
-        response = parse_canvas_action(
-            data.prompt,
-            db,
-            canvas
-        ) or "Response"
+        response = (
+            data.response
+            if data.response is not None
+            else parse_canvas_action(data.prompt, db, canvas) or "Response"
+        )
 
         # if action:
         #     action_type = action.get("action")
