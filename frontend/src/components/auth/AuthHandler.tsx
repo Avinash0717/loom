@@ -22,6 +22,8 @@ export default function AuthHandler() {
         () => localStorage.getItem("loom_username") || "Account"
     );
 
+    const [initialPrompt, setInitialPrompt] = useState<{ canvasId: number; prompt: string } | null>(null);
+
     const [canvasId, setCanvasId] = useState<number | null>(() => {
         const storedCanvasId = localStorage.getItem("loom_current_canvas");
         return storedCanvasId ? Number(storedCanvasId) : null;
@@ -49,6 +51,7 @@ export default function AuthHandler() {
     }, [authenticated]);
 
     function handleSelectCanvas(selectedCanvasId: number) {
+        setInitialPrompt(null);
         localStorage.setItem(
             "loom_current_canvas",
             selectedCanvasId.toString()
@@ -63,7 +66,8 @@ export default function AuthHandler() {
         title: string;
         created_at: string;
         updated_at: string;
-    }) {
+    }, prompt: string) {
+        setInitialPrompt({ canvasId: canvas.id, prompt });
         setCanvasId(canvas.id);
 
         localStorage.setItem(
@@ -106,6 +110,8 @@ export default function AuthHandler() {
                 ) : (
                     <CanvasPage
                         canvasId={canvasId!}
+                        initialPrompt={initialPrompt?.canvasId === canvasId ? initialPrompt.prompt : undefined}
+                        onInitialPromptHandled={() => setInitialPrompt(null)}
                         userName={userName}
                         onHome={handleHome}
                         onLogout={handleLogout}
