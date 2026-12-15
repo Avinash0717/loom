@@ -563,7 +563,7 @@ export default function CanvasPage({
                 onToggle={() => setAssistantOpen((current) => !current)}
                 darkMode={darkMode}
                 userName={userName}
-                pendingConfirmation={pendingConfirmation?.plan.assistant_message ?? null}
+                pendingConfirmation={pendingConfirmation ? `${pendingConfirmation.message}\n\n${pendingConfirmation.plan.assistant_message}` : null}
                 confirming={confirmingPlan}
                 onConfirm={handleConfirmPlan}
                 onCancel={handleCancelPlan}
