@@ -4,6 +4,10 @@ from pydantic import BaseModel
 class CanvasCreate(BaseModel):
     prompt: str
 
+class PromptCreate(BaseModel):
+    prompt: str
+    response: str | None = None
+
 class CanvasResponse(BaseModel):
     id: int
     title: str
