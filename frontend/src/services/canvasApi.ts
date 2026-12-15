@@ -36,9 +36,14 @@ export function getCanvas(canvasId: number) {
     return api.get<CanvasWithPromptsResponse>(`/canvas/${canvasId}`);
 }
 
-export function sendPrompt(canvasId: number, prompt: string) {
+export function sendPrompt(
+    canvasId: number,
+    prompt: string,
+    response: string
+) {
     return api.post<PromptResponse>(`/canvas/${canvasId}/prompt`, {
         prompt,
+        response,
     });
 }
 
