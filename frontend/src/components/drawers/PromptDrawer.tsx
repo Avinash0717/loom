@@ -151,7 +151,7 @@ export default function PromptDrawer({
                                             <p className="mb-1 text-[11px] font-medium text-purple-400">
                                                 NEXUS
                                             </p>
-                                            <div className={`rounded-xl rounded-tr-sm border p-3 text-left text-xs leading-relaxed ${message}`}>
+                                            <div className={`rounded-xl rounded-tr-sm border p-3 text-left text-xs leading-relaxed whitespace-pre-wrap break-words ${message}`}>
                                                 {item.response ?? "Waiting for response..."}
                                             </div>
                                         </div>
