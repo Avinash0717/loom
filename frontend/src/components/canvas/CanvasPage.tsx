@@ -241,9 +241,13 @@ export default function CanvasPage({
     );
 
     function formatAgentResponse(result: AgentExecutionResponse) {
-        const lines = result.results.map((item) =>
-            item.status === "succeeded" ? `✓ ${item.message}` : `✕ ${item.message}`
-        );
+        const lines = result.results.map((item) => {
+            const status = item.status === "succeeded" ? "✓" : "✕";
+            const details = item.data === undefined
+                ? ""
+                : `\n${JSON.stringify(item.data, null, 2)}`;
+            return `${status} ${item.message}${details}`;
+        });
         return lines.length ? `${result.plan.assistant_message}\n\n${lines.join("\n")}` : result.plan.assistant_message;
     }
 
