@@ -207,7 +207,7 @@ export default function PromptDrawer({
                                 value={prompt}
                                 onChange={(event) => onPromptChange(event.target.value)}
                                 placeholder="Ask NEXUS anything..."
-                                disabled={sending}
+                                disabled={sending || Boolean(pendingConfirmation)}
                                 rows={3}
                                 className="w-full resize-none bg-transparent p-2 text-xs outline-none disabled:opacity-50"
                             />
